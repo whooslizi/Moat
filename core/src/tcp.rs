@@ -24,7 +24,7 @@ pub async fn handle(st: Arc<State>, key: Key, syn: Vec<u8>, cmd: mpsc::Unbounded
             activity::record(uid, "tcp", &dns::name_of(dst.ip()), Some(dst.ip()), dst.port(), blocked, reason);
         }
     };
-    if dst.port() == 53 {
+    if dst.port() == 53 && st.rules.answers_dns() {
         let (app, flow) = netstack::pair(notify);
         let _ = cmd.send(Cmd::Accept { key, syn, flow });
         dns::serve_tcp(st, app, uid).await;
@@ -37,7 +37,7 @@ pub async fn handle(st: Arc<State>, key: Key, syn: Vec<u8>, cmd: mpsc::Unbounded
         return;
     }
     FLOWS.fetch_add(1, Relaxed);
-    let via = route::pick(&st, uid, dst.ip(), false);
+    let via = route::pick(&st, uid, dst, false);
     let mut up = match route::dial_tcp(&st, via, dst).await {
         Ok(u) => u,
         Err(e) => {

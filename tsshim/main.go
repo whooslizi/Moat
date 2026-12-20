@@ -131,6 +131,7 @@ type statusOut struct {
 	State      string   `json:"state"`
 	AuthURL    string   `json:"auth_url"`
 	Tailnet    string   `json:"tailnet"`
+	MagicDNS   string   `json:"magic_suffix"` // e.g. tail1234.ts.net; Android uses it as the tun search domain
 	Self       *peerOut `json:"self,omitempty"`
 	ExitNode   string   `json:"exit_node"`
 	ExitOnline bool     `json:"exit_online"`
@@ -170,6 +171,9 @@ func ts_status() *C.char {
 	o := statusOut{State: st.BackendState, AuthURL: st.AuthURL}
 	if st.CurrentTailnet != nil {
 		o.Tailnet = st.CurrentTailnet.Name
+		if st.CurrentTailnet.MagicDNSEnabled {
+			o.MagicDNS = st.CurrentTailnet.MagicDNSSuffix
+		}
 	}
 	if st.Self != nil {
 		p := peer(st.Self)

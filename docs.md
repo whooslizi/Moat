@@ -14,12 +14,20 @@ To keep Moat on after a reboot, go to Android **Settings → Network & internet 
 
 ## Home
 
-- **Power button:** on/off.
+- **Power button:** on/off. It shows a ticked box when Moat is on and a crossed box when off.
 - **Warnings:** errors from the last start, and a warning when Android's Private DNS is set to a hostname (see [Troubleshooting](#troubleshooting)).
 - **Summary:** your DNS provider and route, and counts of lookups and connections since Moat started, with how many were blocked.
 - **Activity** and **Route** open those pages.
 
 ## DNS
+
+Choose who handles DNS:
+
+- **Moat** (default): encrypted to your provider, with ad blocking, custom rules and bypass blocking.
+- **Tailscale first:** the same, but Tailscale's resolver is asked first. Tailnet device names work, both full names (`laptop.tail1234.ts.net`) and short names (`laptop`), along with your tailnet's split DNS. Anything Tailscale can't answer goes to your provider. Needs Tailscale on.
+- **Off:** Moat leaves DNS alone. Apps use the network's own DNS server, with no encryption, filtering or ad blocking. Traffic is still routed and IP rules still apply. Tailnet devices are reachable by IP. Switching to or from Off briefly restarts the VPN.
+
+The settings below apply to Moat and Tailscale first:
 
 - **Provider:** Cloudflare, Quad9, AdGuard, Google, or Custom.
 - **Protocol:**
@@ -116,7 +124,7 @@ Set **Route** to WireGuard to use it.
 ## Tailscale
 
 - Turn **Tailscale** on, then tap **Sign in** to log in in your browser. Your status, Tailscale IPs and tailnet name appear once you're signed in.
-- **Tailscale DNS first:** asks Tailscale's DNS before your provider. Use this for MagicDNS names and your tailnet's split DNS. Anything Tailscale can't answer goes to your provider.
+- **Tailscale DNS first:** the same as choosing "Tailscale first" on the DNS tab. Turn it on to reach tailnet devices by name. Short names start working once this tab has shown you as signed in (Moat learns your tailnet's domain from it), followed by a quick VPN restart.
 - **Exit node:** pick one of your tailnet's exit nodes, then set **Route** to Exit node.
 - **Devices:** your tailnet, with each device's OS, addresses and online state.
 - **Advanced:**
@@ -137,6 +145,8 @@ Moat joins your tailnet as its own device named `moat-<phone model>`. It doesn't
 3. If it's an ad list, consider a smaller list.
 
 **An app ignores Moat.** Check it isn't marked **Skip** on the Apps tab. Apps with their own VPN-detection may refuse to work while any VPN is on.
+
+**Tailnet devices don't open by name.** Choose **Tailscale first** on the DNS tab. With **Moat**, names go to your public provider, which doesn't know your tailnet. Addresses like `100.x.y.z` work in every mode while Tailscale is on.
 
 **Nothing loads with Exit node.** That's the fail-closed behaviour: the exit node is offline, Tailscale is signed out, or no exit node is picked. Check the Tailscale tab.
 

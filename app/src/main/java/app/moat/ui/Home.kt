@@ -24,6 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.moat.MoatVpnService
 import app.moat.PRESETS
+import app.moat.Prefs
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -42,17 +48,30 @@ fun HomeTab(powerOn: () -> Unit, open: (String) -> Unit) {
                 shape = CircleShape,
                 modifier = Modifier.size(160.dp),
                 colors = if (on) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-            ) { Text("⏻", fontSize = 56.sp) }
+            ) {
+                // Square box with a tick (on) or an X (off). Drawn, not a glyph, so it looks the same on every font.
+                val c = androidx.compose.material3.LocalContentColor.current
+                Box(
+                    Modifier.size(72.dp).border(5.dp, c, RoundedCornerShape(10.dp))
+                        .semantics { contentDescription = if (on) "Turn off" else "Turn on" },
+                    contentAlignment = Alignment.Center,
+                ) { Text(if (on) "✓" else "✕", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = c) }
+            }
         }
         Text(if (on) "On" else "Off", style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         err?.let { Warn("Error: $it") }
         if (privateDns) Warn("Private DNS is set to a hostname. Android sends DNS there, around Moat. Set it to Automatic or Off.")
 
-        val dns = prefString("dns_preset", "Cloudflare").let { p -> if (PRESETS.any { it.name == p }) p else prefString("dns_host", "Custom") }
+        Prefs.version.intValue
+        val dns = when (Prefs.dnsMode(ctx)) {
+            "off" -> "off (network DNS)"
+            else -> prefString("dns_preset", "Cloudflare").let { p -> if (PRESETS.any { it.name == p }) p else prefString("dns_host", "Custom") } +
+                " over " + prefString("dns_proto", "doh").uppercase() + if (Prefs.dnsMode(ctx) == "tailscale") ", Tailscale first" else ""
+        }
         val route = prefString("route_mode", "direct").replace('_', ' ')
         Header("Summary")
-        Hint("DNS: $dns over ${prefString("dns_proto", "doh").uppercase()} · Route: $route")
+        Hint("DNS: $dns · Route: $route")
         stats?.let {
             Hint("Queries ${it.dnsQueries} · blocked ${it.dnsBlocked}")
             Hint("Connections ${it.flows} · blocked ${it.flowsBlocked}")

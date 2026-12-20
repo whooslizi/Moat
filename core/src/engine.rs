@@ -134,7 +134,7 @@ pub async fn run(tun: Arc<Tun>, state: Arc<ArcSwap<State>>) {
                         } // else: SYN retransmit while we dial
                     } else if p.proto == UDP {
                         let payload = pkt[p.payload.clone()].to_vec();
-                        if p.dst.port() == 53 {
+                        if p.dst.port() == 53 && st.rules.answers_dns() {
                             tokio::spawn(answer_udp(st, tun.clone(), p.src, p.dst, payload));
                             continue;
                         }

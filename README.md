@@ -26,6 +26,8 @@ Download the APK for your phone from [Releases](../../releases):
 | `moat-X.Y.Z-x86_64.apk` | Emulators, Chromebooks |
 | `moat-X.Y.Z-universal.apk` | If unsure |
 
+The **dev** pre-release always has a build of the latest commit, for testing.
+
 Needs Android 10 or later. Moat uses Android's VPN slot, so it can't run alongside another VPN app.
 
 ## Status

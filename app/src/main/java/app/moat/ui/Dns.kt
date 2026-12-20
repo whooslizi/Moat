@@ -19,7 +19,25 @@ fun DnsTab(open: (String) -> Unit) {
     val preset = prefString("dns_preset", "Cloudflare")
     val proto = prefString("dns_proto", "doh")
     val p = PRESETS.find { it.name == preset }
+    prefString("dns_mode", "")
+    val mode = Prefs.dnsMode(ctx)
+    val tsOn = prefBool("ts_enabled", false)
     Page {
+        Header("DNS")
+        RadioRow("Moat", mode == "moat", "Encrypted to your provider, with filtering") { setMode(ctx, "moat") }
+        RadioRow("Tailscale first", mode == "tailscale",
+            if (tsOn) "MagicDNS and tailnet DNS, then your provider. Filtering still applies." else "Turn on Tailscale first",
+            enabled = tsOn) { setMode(ctx, "tailscale") }
+        RadioRow("Off", mode == "off", "Apps use the network's DNS. No filtering or ad blocking. Traffic is still routed, and tailnet devices stay reachable by IP.") {
+            setMode(ctx, "off")
+        }
+        if (mode == "off") {
+            // IP rules and anti-censorship don't depend on DNS.
+            LinkRow("Custom rules", "Blocked IPs still apply") { open("Custom rules") }
+            LinkRow("Anti-censorship") { open("Anti-censorship") }
+            return@Page
+        }
+
         Header("Provider")
         PRESETS.forEach { r -> RadioRow(r.name, preset == r.name) { Prefs.update(ctx) { putString("dns_preset", r.name) } } }
         RadioRow("Custom", p == null) { Prefs.update(ctx) { putString("dns_preset", "custom") } }
@@ -56,3 +74,6 @@ fun DnsTab(open: (String) -> Unit) {
         LinkRow("Anti-censorship") { open("Anti-censorship") }
     }
 }
+
+/** Changing to or from "off" swaps the tun's DNS servers, so the VPN restarts. */
+fun setMode(ctx: android.content.Context, mode: String) = Prefs.update(ctx) { putString("dns_mode", mode) }

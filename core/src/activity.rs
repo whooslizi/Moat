@@ -88,12 +88,17 @@ pub fn stats() -> Stats {
     }
 }
 
+/// Tests that touch the global log take this, so they don't see each other's events.
+#[cfg(test)]
+pub static TEST_LOCK: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn ring() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         record(1, "dns", "a", None, 0, false, "");
         assert!(after(0).is_empty());
         set_on(true);

@@ -121,7 +121,8 @@ The Go shim is most of the size. Tailscale features are compiled out with `ts_om
 
 ## Release
 
-Push a tag `vX.Y.Z`. CI builds signed APKs and attaches them to a GitHub release.
+- **Dev builds:** every push to the default branch (`eoleun`) replaces the **dev** pre-release on GitHub Releases with that commit's APKs, named `moat-dev-<run>-<sha>-<abi>.apk`. They're signed release builds if the secrets below are set, otherwise debug builds. Debug builds get a new CI debug key each run, so installing one over another needs an uninstall first.
+- **Stable releases:** push a tag `vX.Y.Z`. CI builds signed APKs and creates a GitHub release. It fails if the secrets are missing.
 
 Repository secrets:
 

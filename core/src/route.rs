@@ -41,12 +41,13 @@ pub fn is_tailnet(ip: IpAddr) -> bool {
     }
 }
 
-pub fn pick(st: &State, uid: i32, ip: IpAddr, udp: bool) -> Via {
+pub fn pick(st: &State, uid: i32, dst: SocketAddr, udp: bool) -> Via {
     let r = &st.rules;
-    if r.cfg.tailscale.enabled && is_tailnet(ip) {
+    if r.cfg.tailscale.enabled && is_tailnet(dst.ip()) {
         return Via::Tailnet;
     }
-    if !r.routed(uid) {
+    // DNS "off": queries go to the network's own resolver (often a LAN address), which no tunnel can reach.
+    if dst.port() == 53 || !r.routed(uid) {
         return Via::Direct;
     }
     match r.cfg.route.mode.as_str() {
@@ -129,13 +130,15 @@ mod tests {
         assert!(!is_tailnet("fd7a:115c:a1e1::1".parse().unwrap()));
 
         let st = State::for_test(r#"{"tailscale":{"enabled":true},"route":{"mode":"exit_node","apps":[5]}}"#);
-        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
-        assert_eq!(pick(&st, 1, ip("100.100.1.1"), false), Via::Tailnet); // tailnet first, even for unselected apps
-        assert_eq!(pick(&st, 1, ip("1.1.1.1"), false), Via::Direct);
-        assert_eq!(pick(&st, 5, ip("1.1.1.1"), true), Via::Exit);
+        let ip = |s: &str| s.parse::<SocketAddr>().unwrap();
+        assert_eq!(pick(&st, 1, ip("100.100.1.1:80"), false), Via::Tailnet); // tailnet first, even for unselected apps
+        assert_eq!(pick(&st, 1, ip("100.100.100.100:53"), true), Via::Tailnet); // MagicDNS resolver in DNS "off" mode
+        assert_eq!(pick(&st, 1, ip("1.1.1.1:80"), false), Via::Direct);
+        assert_eq!(pick(&st, 5, ip("1.1.1.1:80"), true), Via::Exit);
+        assert_eq!(pick(&st, 5, ip("192.168.1.1:53"), true), Via::Direct); // network DNS never tunnelled
 
         let st = State::for_test(r#"{"route":{"mode":"proxy"}}"#);
-        assert_eq!(pick(&st, 1, ip("100.100.1.1"), false), Via::Proxy); // tailscale off: no tailnet route
-        assert_eq!(pick(&st, 1, ip("1.1.1.1"), true), Via::Direct);
+        assert_eq!(pick(&st, 1, ip("100.100.1.1:80"), false), Via::Proxy); // tailscale off: no tailnet route
+        assert_eq!(pick(&st, 1, ip("1.1.1.1:80"), true), Via::Direct);
     }
 }

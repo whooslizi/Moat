@@ -38,12 +38,21 @@ object Prefs {
         update(ctx) { putStringSet(key, s) }
     }
 
+    /** "moat", "tailscale" (Tailscale's resolver first) or "off" (apps use the network's DNS, untouched). */
+    fun dnsMode(ctx: Context): String {
+        val p = get(ctx)
+        return p.getString("dns_mode", null) ?: if (p.getBoolean("ts_dns_first", false)) "tailscale" else "moat"
+    }
+
     fun wgProfiles(ctx: Context): JSONObject = JSONObject(get(ctx).getString("wg_profiles", "{}")!!)
 
     /** Settings that only take effect by rebuilding the tun. */
     fun tunKey(ctx: Context): String {
         val p = get(ctx)
-        return "${p.getBoolean("skip_lan", false)}|${set(ctx, "bypass_pkgs").sorted()}"
+        val mode = dnsMode(ctx)
+        // DNS servers and the search domain are tun settings too.
+        val search = if (mode == "tailscale") p.getString("ts_magic_suffix", "") else ""
+        return "${p.getBoolean("skip_lan", false)}|${set(ctx, "bypass_pkgs").sorted()}|${mode == "off"}|$search"
     }
 
     private fun uids(ctx: Context, pkgs: Set<String>): JSONArray {
@@ -90,9 +99,12 @@ object Prefs {
                 .put("pass", p.getString("proxy_pass", "")))
             .put("wg", wgProfiles(ctx).optString(p.getString("wg_active", "") ?: "", ""))
         if (!p.getBoolean("route_all", true)) route.put("apps", uids(ctx, set(ctx, "route_pkgs")))
+        val mode = dnsMode(ctx)
         return JSONObject()
+            .put("dns_mode", mode)
             .put("dns", dns)
-            .put("block_bypass", p.getBoolean("block_bypass", true))
+            // With DNS off, apps may legitimately use DoT/DoH resolvers; don't block them.
+            .put("block_bypass", mode != "off" && p.getBoolean("block_bypass", true))
             .put("blocked_uids", uids(ctx, set(ctx, "blocked_pkgs")))
             .put("adlists", arr(if (p.getBoolean("adblock", false)) Lists.paths(ctx) else emptyList()))
             .put("allow_domains", arr(set(ctx, "allow_domains")))
@@ -105,9 +117,7 @@ object Prefs {
                 .put("host_mangle", p.getBoolean("host_mangle", false))
                 .put("block_quic", p.getBoolean("block_quic", false)))
             .put("route", route)
-            .put("tailscale", JSONObject()
-                .put("enabled", p.getBoolean("ts_enabled", false))
-                .put("dns_first", p.getBoolean("ts_dns_first", false)))
+            .put("tailscale", JSONObject().put("enabled", p.getBoolean("ts_enabled", false)))
             .toString()
     }
 }

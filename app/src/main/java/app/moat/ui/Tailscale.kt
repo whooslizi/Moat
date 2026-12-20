@@ -23,7 +23,7 @@ import org.json.JSONObject
 fun TailscaleTab() {
     val ctx = LocalContext.current
     val enabled = prefBool("ts_enabled", false)
-    val st = polled(2000, JSONObject()) { withContext(Dispatchers.IO) { Ts.status() } }
+    val st = polled(2000, JSONObject()) { withContext(Dispatchers.IO) { Ts.status(ctx) } }
     val peers = polled(5000, JSONArray()) { withContext(Dispatchers.IO) { Ts.peers() } }
     val state = st.optString("state", "Stopped")
     val authUrl = st.optString("auth_url", "")
@@ -44,7 +44,9 @@ fun TailscaleTab() {
                 else if (state == "NeedsLogin" || state == "Stopped") Button({ Ts.start(ctx) }) { Text("Sign in") }
                 if (state == "Running") OutlinedButton({ Ts.exec.execute { uniffi.moat_core.tsLogout() } }) { Text("Sign out") }
             }
-            PrefSwitch("ts_dns_first", "Tailscale DNS first", sub = "Falls back to your DNS provider")
+            prefString("dns_mode", "")
+            SwitchRow("Tailscale DNS first", Prefs.dnsMode(ctx) == "tailscale",
+                sub = "MagicDNS names, then your DNS provider. Also set on the DNS tab.") { v -> setMode(ctx, if (v) "tailscale" else "moat") }
 
             Header("Exit node")
             Hint("Used when Route is set to Exit node. If it goes offline, routed apps lose access: no fallback.")

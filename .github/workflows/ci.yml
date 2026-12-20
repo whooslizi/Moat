@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write # release job uploads assets
 
+# Newer pushes to the same ref cancel older runs, so the dev release always matches the branch tip.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   NDK_VERSION: 28.2.13676358
 
@@ -64,28 +69,51 @@ jobs:
           name: debug-apks
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Signed release APKs
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Release APKs
+        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch)
         env:
           MOAT_KEYSTORE_B64: ${{ secrets.MOAT_KEYSTORE_B64 }}
           MOAT_KEYSTORE_PASSWORD: ${{ secrets.MOAT_KEYSTORE_PASSWORD }}
           MOAT_KEY_ALIAS: ${{ secrets.MOAT_KEY_ALIAS }}
           MOAT_KEY_PASSWORD: ${{ secrets.MOAT_KEY_PASSWORD }}
         run: |
-          export MOAT_KEYSTORE="$RUNNER_TEMP/release.jks"
-          echo "$MOAT_KEYSTORE_B64" | base64 -d > "$MOAT_KEYSTORE"
-          export MOAT_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            export MOAT_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            export MOAT_VERSION="dev-${{ github.run_number }}-${GITHUB_SHA::7}"
+          fi
           export MOAT_VERSION_CODE="${{ github.run_number }}"
-          ./gradlew --no-daemon :app:assembleRelease
           mkdir dist
-          for f in app/build/outputs/apk/release/*-release.apk; do
-            cp "$f" "dist/moat-$MOAT_VERSION-$(basename "$f" | sed 's/^app-//; s/-release.apk$//').apk"
+          if [ -n "$MOAT_KEYSTORE_B64" ]; then
+            export MOAT_KEYSTORE="$RUNNER_TEMP/release.jks"
+            echo "$MOAT_KEYSTORE_B64" | base64 -d > "$MOAT_KEYSTORE"
+            ./gradlew --no-daemon :app:assembleRelease
+            rm -f "$MOAT_KEYSTORE"
+            apks=app/build/outputs/apk/release/*-release.apk; kind=release
+          else
+            # No signing secrets: ship debug builds so the APKs still install.
+            [ "$GITHUB_REF_TYPE" = tag ] && { echo "::error::tag releases need the MOAT_* signing secrets"; exit 1; }
+            ./gradlew --no-daemon :app:assembleDebug
+            apks=app/build/outputs/apk/debug/*-debug.apk; kind=debug
+          fi
+          for f in $apks; do
+            abi=$(basename "$f" .apk | sed "s/^app-//; s/-$kind\$//")
+            cp "$f" "dist/moat-$MOAT_VERSION-$abi.apk"
           done
-          rm -f "$MOAT_KEYSTORE"
+          echo "MOAT_VERSION=$MOAT_VERSION" >> "$GITHUB_ENV"
+          echo "APK_KIND=$kind" >> "$GITHUB_ENV"
           ls -l dist
 
       - name: GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --generate-notes
+          else
+            # One rolling pre-release, replaced on every push to the default branch.
+            gh release delete dev --yes --cleanup-tag || true
+            gh release create dev dist/*.apk --prerelease --target "$GITHUB_SHA" --title "Dev build $MOAT_VERSION" \
+              --notes "Latest build of ${GITHUB_SHA::7} ($APK_KIND APKs). Not a stable release."
+          fi

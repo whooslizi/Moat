@@ -13,6 +13,9 @@ use std::time::SystemTime;
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
 pub struct Config {
+    /// "moat" (answer :53 with rules, forward encrypted), "tailscale" (same, Tailscale's resolver first),
+    /// or "off" (don't touch DNS: :53 flows pass through to their destination like any UDP/TCP).
+    pub dns_mode: String,
     pub dns: DnsCfg,
     /// Block :853, DoH to known resolver IPs, and lookups of public DoH hostnames.
     pub block_bypass: bool,
@@ -90,7 +93,6 @@ pub struct ProxyCfg {
 #[serde(default)]
 pub struct TsCfg {
     pub enabled: bool,
-    pub dns_first: bool,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -173,7 +175,7 @@ impl Rules {
         }
     }
 
-    /// Block reason for a new flow, or None to let it through. Port 53 never gets here (DNS is answered locally).
+    /// Block reason for a new flow, or None to let it through. Port 53 only gets here in DNS "off" mode.
     pub fn flow(&self, proto: u8, uid: i32, dst: SocketAddr) -> Option<&'static str> {
         let bypass = self.cfg.block_bypass;
         if bypass && (dst.port() == 853 || dst.port() == 443 && bypass::IPS.contains(dst.ip())) {
@@ -187,6 +189,11 @@ impl Rules {
         } else {
             None
         }
+    }
+
+    /// True if Moat answers DNS itself; false in "off" mode, where :53 is forwarded untouched.
+    pub fn answers_dns(&self) -> bool {
+        self.cfg.dns_mode != "off"
     }
 
     pub fn routed(&self, uid: i32) -> bool {
@@ -230,6 +237,8 @@ mod tests {
         assert_eq!(r.flow(TCP, 1, a("1.2.3.4:443")), None);
         assert!(r.routed(10200) && !r.routed(1));
         assert!(Rules::parse("{}").unwrap().routed(1));
+        assert!(Rules::parse("{}").unwrap().answers_dns());
+        assert!(!Rules::parse(r#"{"dns_mode":"off"}"#).unwrap().answers_dns());
         assert!(Rules::parse("nope").is_err());
     }
 

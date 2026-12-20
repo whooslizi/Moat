@@ -31,7 +31,7 @@ pub async fn run(st: Arc<State>, tun: Arc<Tun>, src: SocketAddr, dst: SocketAddr
         return drain(&mut rx).await;
     }
     FLOWS.fetch_add(1, Relaxed);
-    let via = route::pick(&st, uid, dst.ip(), true);
+    let via = route::pick(&st, uid, dst, true);
     let mut up = match route::dial_udp(&st, via, dst).await {
         Ok(u) => u,
         Err(e) => {

@@ -44,6 +44,7 @@ class MoatVpnService : VpnService() {
 
     private var tunKey: String? = null
     private var v6 = false
+    private var netDns = ""
     private lateinit var cm: ConnectivityManager
 
     private val platform = object : Platform {
@@ -59,7 +60,8 @@ class MoatVpnService : VpnService() {
     private val netCb = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) {
             Ts.exec.execute { Ts.pushInterfaces() }
-            if (hasGlobalV6() != v6) exec.execute { if (running.value) restart() }
+            val dnsChanged = Prefs.dnsMode(this@MoatVpnService) == "off" && networkDns().joinToString() != netDns
+            if (hasGlobalV6() != v6 || dnsChanged) exec.execute { if (running.value) restart() }
         }
     }
 
@@ -131,16 +133,36 @@ class MoatVpnService : VpnService() {
         }
     }
 
+    /** DNS servers of the underlying (non-VPN) network, for DNS "off" mode. */
+    private fun networkDns(): List<InetAddress> = cm.allNetworks.firstNotNullOfOrNull { n ->
+        val caps = cm.getNetworkCapabilities(n) ?: return@firstNotNullOfOrNull null
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) null
+        else cm.getLinkProperties(n)?.dnsServers?.takeIf { it.isNotEmpty() }
+    }.orEmpty()
+
     private fun startEngine() {
         try {
             v6 = hasGlobalV6()
             val skipLan = Prefs.get(this).getBoolean("skip_lan", false)
+            val dnsMode = Prefs.dnsMode(this)
             val b = Builder().setSession("Moat").setMtu(1500).setMetered(false)
-                .addAddress("10.111.0.1", 24).addRoute("10.111.0.0", 24).addDnsServer("10.111.0.53")
+                .addAddress("10.111.0.1", 24).addRoute("10.111.0.0", 24)
+            if (dnsMode == "off") {
+                // Apps ask the network's resolver; the core forwards :53 untouched.
+                val servers = networkDns().filter { v6 || it !is Inet6Address }
+                netDns = networkDns().joinToString()
+                servers.forEach { b.addDnsServer(it) }
+            } else {
+                b.addDnsServer("10.111.0.53")
+                if (v6) b.addDnsServer("fd00:6d6f:6174::53")
+            }
+            // Lets apps reach tailnet devices by short name ("laptop" → laptop.tailXXXX.ts.net).
+            val suffix = Prefs.get(this).getString("ts_magic_suffix", "")!!
+            if (dnsMode == "tailscale" && suffix.isNotEmpty()) b.addSearchDomain(suffix)
             if (skipLan) Routes.allBut("0.0.0.0/0", Routes.LAN_V4).forEach { b.addRoute(it.host(), it.prefix) }
             else b.addRoute("0.0.0.0", 0)
             if (v6) {
-                b.addAddress("fd00:6d6f:6174::1", 64).addRoute("fd00:6d6f:6174::", 64).addDnsServer("fd00:6d6f:6174::53")
+                b.addAddress("fd00:6d6f:6174::1", 64).addRoute("fd00:6d6f:6174::", 64)
                 if (skipLan) {
                     Routes.allBut("::/0", Routes.LAN_V6).forEach { b.addRoute(it.host(), it.prefix) }
                     b.addRoute("fd7a:115c:a1e0::", 48) // tailnet ULA sits inside fc00::/7

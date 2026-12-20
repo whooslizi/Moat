@@ -45,6 +45,14 @@ object Ts {
         }
     }
 
-    fun status(): JSONObject = JSONObject(uniffi.moat_core.tsStatus())
+    /** Status JSON. Also remembers the MagicDNS suffix, which the VPN uses as its search domain. */
+    fun status(ctx: Context): JSONObject {
+        val s = JSONObject(uniffi.moat_core.tsStatus())
+        val suffix = s.optString("magic_suffix", "")
+        if (s.optString("state") == "Running" && suffix != Prefs.get(ctx).getString("ts_magic_suffix", "")) {
+            Prefs.update(ctx) { putString("ts_magic_suffix", suffix) }
+        }
+        return s
+    }
     fun peers(): JSONArray = JSONArray(uniffi.moat_core.tsPeers())
 }
