@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: the 24-unit mark scaled into the 66dp safe zone. Source: art/logo.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="24" android:scaleX="2.5" android:scaleY="2.5">
+        <path android:fillColor="#FFF3E9D2" android:fillType="evenOdd" android:pathData="M7,4h2.2v1.8h1.7V4h2.2v1.8h1.7V4H17v9.5H7z M10.6,13.5v-2.4a1.4,1.4 0 0 1 2.8,0v2.4z" />
+        <path android:strokeColor="#FF6CC4F0" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M4,16.3q1.33,-1.4 2.67,0t2.67,0t2.67,0t2.67,0t2.67,0t2.67,0" />
+        <path android:strokeColor="#FF6CC4F0" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeAlpha="0.55" android:pathData="M4,19.3q1.33,-1.4 2.67,0t2.67,0t2.67,0t2.67,0t2.67,0t2.67,0" />
+    </group>
+</vector>

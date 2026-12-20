@@ -1,0 +1,91 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: write # release job uploads assets
+
+env:
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tsshim/go.mod
+          cache-dependency-path: tsshim/go.sum
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: cargo-${{ hashFiles('core/Cargo.lock') }}
+
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Rust tests
+        run: cd core && cargo test --lib
+
+      - name: Go vet
+        run: cd tsshim && go vet ./...
+
+      - name: Build native libs
+        run: ./build-core.sh release
+
+      - name: Debug APK + unit tests
+        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apks
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Signed release APKs
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          MOAT_KEYSTORE_B64: ${{ secrets.MOAT_KEYSTORE_B64 }}
+          MOAT_KEYSTORE_PASSWORD: ${{ secrets.MOAT_KEYSTORE_PASSWORD }}
+          MOAT_KEY_ALIAS: ${{ secrets.MOAT_KEY_ALIAS }}
+          MOAT_KEY_PASSWORD: ${{ secrets.MOAT_KEY_PASSWORD }}
+        run: |
+          export MOAT_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$MOAT_KEYSTORE_B64" | base64 -d > "$MOAT_KEYSTORE"
+          export MOAT_VERSION="${GITHUB_REF_NAME#v}"
+          export MOAT_VERSION_CODE="${{ github.run_number }}"
+          ./gradlew --no-daemon :app:assembleRelease
+          mkdir dist
+          for f in app/build/outputs/apk/release/*-release.apk; do
+            cp "$f" "dist/moat-$MOAT_VERSION-$(basename "$f" | sed 's/^app-//; s/-release.apk$//').apk"
+          done
+          rm -f "$MOAT_KEYSTORE"
+          ls -l dist
+
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --generate-notes
