@@ -112,8 +112,10 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --generate-notes
           else
-            # One rolling pre-release, replaced on every push to the default branch.
-            gh release delete dev --yes --cleanup-tag || true
-            gh release create dev dist/*.apk --prerelease --target "$GITHUB_SHA" --title "Dev build $MOAT_VERSION" \
-              --notes "Latest build of ${GITHUB_SHA::7} ($APK_KIND APKs). Not a stable release."
+            # A normal release with a new tag per build: Obtainium skips pre-releases and only sees an update when the tag changes.
+            # The tag equals versionName, so Obtainium matches it to the installed app. Older dev releases are deleted.
+            gh release create "$MOAT_VERSION" dist/*.apk --latest --target "$GITHUB_SHA" --title "Dev build $MOAT_VERSION" \
+              --notes "Build of ${GITHUB_SHA::7} ($APK_KIND APKs). Not a stable release."
+            gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^dev(-|$)' | grep -vxF "$MOAT_VERSION" |
+              while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
           fi
