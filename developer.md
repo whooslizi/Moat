@@ -121,7 +121,7 @@ The Go shim is most of the size. Tailscale features are compiled out with `ts_om
 
 ## Release
 
-- **Dev builds:** every push to the default branch (`eoleun`) publishes a normal GitHub release tagged `dev-<run>-<sha>` (marked latest) with that commit's APKs, named `moat-dev-<run>-<sha>-<abi>.apk`, and deletes older dev releases. It isn't a pre-release, and the tag changes every build, because Obtainium skips pre-releases and only sees an update when the tag changes. They're signed release builds if the secrets below are set, otherwise debug builds. Debug builds get a new CI debug key each run, so installing one over another needs an uninstall first.
+- **Dev builds:** every push to the default branch (`eoleun`) publishes a normal GitHub release tagged `0.1.<run>` (marked latest) with that commit's APKs, named `moat-0.1.<run>-<abi>.apk`, and deletes older dev releases. `<run>` is the CI run number, so the version and versionCode go up on every push. Change `DEV_SERIES` in ci.yml to start a new series; keep 1.0 for the first official release. It isn't a pre-release, and the tag changes every build, because Obtainium skips pre-releases and only sees an update when the tag changes. They're signed release builds if the secrets below are set, otherwise debug builds. Debug builds get a new CI debug key each run, so installing one over another needs an uninstall first.
 - **Stable releases:** push a tag `vX.Y.Z`. CI builds signed APKs and creates a GitHub release. It fails if the secrets are missing.
 
 Repository secrets:

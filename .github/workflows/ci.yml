@@ -17,6 +17,8 @@ concurrency:
 
 env:
   NDK_VERSION: 28.2.13676358
+  # Dev builds are DEV_SERIES.<run number>. Bump it by hand for a new series; 1.0 is kept for an official release.
+  DEV_SERIES: "0.1"
 
 jobs:
   build:
@@ -81,7 +83,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             export MOAT_VERSION="${GITHUB_REF_NAME#v}"
           else
-            export MOAT_VERSION="dev-${{ github.run_number }}-${GITHUB_SHA::7}"
+            export MOAT_VERSION="$DEV_SERIES.${{ github.run_number }}"
           fi
           export MOAT_VERSION_CODE="${{ github.run_number }}"
           mkdir dist
@@ -114,10 +116,11 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --generate-notes
           else
             # A normal release with a new tag per build: Obtainium skips pre-releases and only sees an update when the tag changes.
-            # The tag equals versionName, so Obtainium matches it to the installed app. Older dev releases are deleted.
+            # The tag equals versionName, so Obtainium matches it to the installed app. Older dev releases are deleted:
+            # tags without a leading v (plus the old dev-* ones); official vX.Y.Z releases stay.
             gh release create "$MOAT_VERSION" dist/*.apk --latest --target "$GITHUB_SHA" --title "Dev build $MOAT_VERSION" \
-              --notes "Build of ${GITHUB_SHA::7} ($APK_KIND APKs). Not a stable release."
-            gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^dev(-|$)' | grep -vxF "$MOAT_VERSION" |
+              --notes "Dev build of ${GITHUB_SHA::7} ($APK_KIND APKs). Not a stable release."
+            gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^(dev(-.*)?|[0-9]+\.[0-9]+\.[0-9]+)$' | grep -vxF "$MOAT_VERSION" |
               while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
           fi
 

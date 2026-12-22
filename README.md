@@ -26,7 +26,7 @@ Download the APK for your phone from [Releases](../../releases):
 | `moat-X.Y.Z-x86_64.apk` | Emulators, Chromebooks |
 | `moat-X.Y.Z-universal.apk` | If unsure |
 
-The newest release is often a `dev-…` build of the latest commit, for testing. To follow updates with [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/whooslizi/Moat` as a GitHub source.
+Releases numbered `0.1.x` are dev builds of the latest commit, for testing. To follow updates with [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/whooslizi/Moat` as a GitHub source.
 
 Needs Android 10 or later. Moat uses Android's VPN slot, so it can't run alongside another VPN app.
 
