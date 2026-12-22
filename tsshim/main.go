@@ -125,6 +125,11 @@ type peerOut struct {
 	Online     bool     `json:"online"`
 	ExitOption bool     `json:"exit_option"`
 	ExitActive bool     `json:"exit_active"`
+	PublicKey  string   `json:"public_key"`
+	Tags       []string `json:"tags"`
+	Routes     []string `json:"routes"`
+	Conn       string   `json:"conn"`      // direct ip:port, "relay <region>", or empty when idle
+	LastSeen   string   `json:"last_seen"` // RFC 3339, only set when offline
 }
 
 type statusOut struct {
@@ -141,6 +146,23 @@ func peer(p *ipnstate.PeerStatus) peerOut {
 	o := peerOut{ID: string(p.ID), Name: p.HostName, DNS: p.DNSName, OS: p.OS, Online: p.Online, ExitOption: p.ExitNodeOption, ExitActive: p.ExitNode}
 	for _, a := range p.TailscaleIPs {
 		o.IPs = append(o.IPs, a.String())
+	}
+	o.PublicKey = p.PublicKey.String()
+	if p.Tags != nil {
+		o.Tags = p.Tags.AsSlice()
+	}
+	if p.PrimaryRoutes != nil {
+		for _, r := range p.PrimaryRoutes.All() {
+			o.Routes = append(o.Routes, r.String())
+		}
+	}
+	if p.CurAddr != "" {
+		o.Conn = p.CurAddr
+	} else if p.Relay != "" {
+		o.Conn = "relay " + p.Relay
+	}
+	if !p.LastSeen.IsZero() {
+		o.LastSeen = p.LastSeen.Format(time.RFC3339)
 	}
 	return o
 }

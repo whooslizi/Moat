@@ -156,9 +156,9 @@ class MoatVpnService : VpnService() {
                 b.addDnsServer("10.111.0.53")
                 if (v6) b.addDnsServer("fd00:6d6f:6174::53")
             }
-            // Lets apps reach tailnet devices by short name ("laptop" → laptop.tailXXXX.ts.net).
+            // Lets apps reach tailnet devices by short name ("laptop" → laptop.tailXXXX.ts.net) in any mode that answers :53.
             val suffix = Prefs.get(this).getString("ts_magic_suffix", "")!!
-            if (dnsMode == "tailscale" && suffix.isNotEmpty()) b.addSearchDomain(suffix)
+            if (dnsMode != "off" && Prefs.get(this).getBoolean("ts_enabled", false) && suffix.isNotEmpty()) b.addSearchDomain(suffix)
             if (skipLan) Routes.allBut("0.0.0.0/0", Routes.LAN_V4).forEach { b.addRoute(it.host(), it.prefix) }
             else b.addRoute("0.0.0.0", 0)
             if (v6) {

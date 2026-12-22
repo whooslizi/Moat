@@ -93,6 +93,8 @@ pub struct ProxyCfg {
 #[serde(default)]
 pub struct TsCfg {
     pub enabled: bool,
+    /// MagicDNS suffix (e.g. tail1234.ts.net). Names under it go to Tailscale's resolver in every answering DNS mode.
+    pub magic_suffix: String,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -196,6 +198,12 @@ impl Rules {
         self.cfg.dns_mode != "off"
     }
 
+    /// True if `name` belongs to the tailnet's MagicDNS domain.
+    pub fn tailnet_name(&self, name: &str) -> bool {
+        let sfx = self.cfg.tailscale.magic_suffix.trim_matches('.').to_ascii_lowercase();
+        self.cfg.tailscale.enabled && !sfx.is_empty() && (name == sfx || name.ends_with(&format!(".{sfx}")))
+    }
+
     pub fn routed(&self, uid: i32) -> bool {
         self.route_apps.as_ref().is_none_or(|a| a.contains(&uid))
     }
@@ -240,6 +248,9 @@ mod tests {
         assert!(Rules::parse("{}").unwrap().answers_dns());
         assert!(!Rules::parse(r#"{"dns_mode":"off"}"#).unwrap().answers_dns());
         assert!(Rules::parse("nope").is_err());
+        let t = Rules::parse(r#"{"tailscale":{"enabled":true,"magic_suffix":"tail12.ts.net"}}"#).unwrap();
+        assert!(t.tailnet_name("laptop.tail12.ts.net") && !t.tailnet_name("eviltail12.ts.net") && !t.tailnet_name("example.com"));
+        assert!(!Rules::parse(r#"{"tailscale":{"magic_suffix":"tail12.ts.net"}}"#).unwrap().tailnet_name("laptop.tail12.ts.net"));
     }
 
     #[test]

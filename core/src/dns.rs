@@ -75,10 +75,12 @@ pub async fn answer(st: &State, q: &[u8], uid: i32) -> Option<Vec<u8>> {
         return reply(&msg, ResponseCode::NXDomain);
     }
     let mut resp = None;
-    if st.rules.cfg.dns_mode == "tailscale" && tailscale::running() {
+    // MagicDNS names always ask Tailscale, and its answer is final so they never leak to the provider.
+    let tailnet = st.rules.tailnet_name(&name);
+    if (tailnet || st.rules.cfg.dns_mode == "tailscale") && tailscale::running() {
         if let Ok(a) = tailscale::dns_query(q.to_vec()).await {
             let good = Message::from_vec(&a).is_ok_and(|m| m.metadata.response_code == ResponseCode::NoError && !m.answers.is_empty());
-            if good {
+            if good || tailnet {
                 resp = Some((a, "tailscale"));
             }
         }

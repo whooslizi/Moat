@@ -51,7 +51,7 @@ object Prefs {
         val p = get(ctx)
         val mode = dnsMode(ctx)
         // DNS servers and the search domain are tun settings too.
-        val search = if (mode == "tailscale") p.getString("ts_magic_suffix", "") else ""
+        val search = if (mode != "off" && p.getBoolean("ts_enabled", false)) p.getString("ts_magic_suffix", "") else ""
         return "${p.getBoolean("skip_lan", false)}|${set(ctx, "bypass_pkgs").sorted()}|${mode == "off"}|$search"
     }
 
@@ -117,7 +117,8 @@ object Prefs {
                 .put("host_mangle", p.getBoolean("host_mangle", false))
                 .put("block_quic", p.getBoolean("block_quic", false)))
             .put("route", route)
-            .put("tailscale", JSONObject().put("enabled", p.getBoolean("ts_enabled", false)))
+            .put("tailscale", JSONObject().put("enabled", p.getBoolean("ts_enabled", false))
+                .put("magic_suffix", p.getString("ts_magic_suffix", "")))
             .toString()
     }
 }

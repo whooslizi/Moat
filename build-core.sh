@@ -35,7 +35,7 @@ done
 echo "== moat_core"
 CARGO_FLAGS=()
 [ "$PROFILE" = release ] && CARGO_FLAGS+=(--release)
-(cd core && cargo ndk --platform $API $(printf -- '-t %s ' "${ABIS[@]}") -o "../$JNI" build -p moat_core "${CARGO_FLAGS[@]}")
+(cd core && cargo ndk --platform $API $(printf -- '-t %s ' "${ABIS[@]}") -o "../$JNI" build -p moat_core ${CARGO_FLAGS[@]+"${CARGO_FLAGS[@]}"})
 rm -f "$JNI"/*/libboringtun.so # boringtun's own cdylib; it is statically linked into moat_core
 
 echo "== kotlin bindings"
