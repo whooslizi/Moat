@@ -5,6 +5,7 @@ on:
     branches: ["**"]
     tags: ["v*.*.*"]
   pull_request:
+  workflow_dispatch: # the Dependabot job starts this after a merge, since a merge made with GITHUB_TOKEN doesn't trigger push runs
 
 permissions:
   contents: write # release job uploads assets
@@ -70,7 +71,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
 
       - name: Release APKs
-        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch)
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch)
         env:
           MOAT_KEYSTORE_B64: ${{ secrets.MOAT_KEYSTORE_B64 }}
           MOAT_KEYSTORE_PASSWORD: ${{ secrets.MOAT_KEYSTORE_PASSWORD }}
@@ -105,7 +106,7 @@ jobs:
           ls -l dist
 
       - name: GitHub release
-        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch)
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -119,3 +120,47 @@ jobs:
             gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^dev(-|$)' | grep -vxF "$MOAT_VERSION" |
               while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
           fi
+
+  # Dependabot PRs that passed the build: merge if no dependency takes a breaking jump, else label for a manual look.
+  # Conflicting PRs are skipped; Dependabot rebases them itself (rebase-strategy: auto) and CI runs again.
+  dependabot:
+    needs: build
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write # labels
+      actions: write # start the dev release after merging
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Merge or label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          # Breaking: a major bump, or a minor bump of a 0.x version (cargo and Go treat 0.x minors as breaking).
+          breaking=$(jq -r '[.[] | select(.updateType == "version-update:semver-major"
+            or (.updateType == "version-update:semver-minor" and ((.prevVersion // "") | test("^v?0\\."))))
+            | "\(.dependencyName) \(.prevVersion) → \(.newVersion)"] | join(", ")' <<<"$DEPS")
+          if [ -n "$breaking" ]; then
+            gh label create breaking --color B60205 --description "Breaking dependency update, review by hand" --force
+            gh pr edit "$PR" --add-label breaking
+            echo "::notice::Not merging, breaking: $breaking"
+            exit 0
+          fi
+          for i in 1 2 3 4 5 6; do # GitHub computes mergeability lazily
+            state=$(gh pr view "$PR" --json mergeable --jq .mergeable)
+            [ "$state" != UNKNOWN ] && break
+            sleep 10
+          done
+          if [ "$state" != MERGEABLE ]; then
+            echo "::notice::Not merging, mergeable=$state. Dependabot rebases conflicting PRs on its own."
+            exit 0
+          fi
+          gh pr merge "$PR" --squash --delete-branch --match-head-commit "${{ github.event.pull_request.head.sha }}"
+          gh workflow run ci.yml --ref "${{ github.event.repository.default_branch }}"

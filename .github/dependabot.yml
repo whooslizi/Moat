@@ -1,21 +1,25 @@
-# Weekly update PRs, one grouped PR per ecosystem. CI builds and tests each one.
+# Weekly update PRs, one grouped PR per ecosystem. CI builds and tests each one, then its dependabot job
+# merges it unless an update is breaking. rebase-strategy auto (the default, set here on purpose) rebases PRs that conflict.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /core
     schedule: { interval: weekly }
+    rebase-strategy: auto
     groups:
       cargo: { patterns: ["*"] }
 
   - package-ecosystem: gomod
     directory: /tsshim
     schedule: { interval: weekly }
+    rebase-strategy: auto
     groups:
       go: { patterns: ["*"] }
 
   - package-ecosystem: gradle
     directory: /
     schedule: { interval: weekly }
+    rebase-strategy: auto
     groups:
       gradle: { patterns: ["*"] }
     ignore:
@@ -26,5 +30,6 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    rebase-strategy: auto
     groups:
       actions: { patterns: ["*"] }

@@ -22,7 +22,7 @@ docs.md                       user guide per screen, troubleshooting, known limi
 developer.md                  human contributor guide: setup, build, test, release
 build-core.sh                 Go shim + Rust core per ABI → app/src/main/jniLibs; Kotlin bindings → app/src/main/java/uniffi (both gitignored)
 .github/workflows/ci.yml      CI, see below
-.github/dependabot.yml        weekly grouped update PRs: cargo, gomod, gradle (Compose BOM held below 2026.11), actions
+.github/dependabot.yml        weekly grouped update PRs: cargo, gomod, gradle (Compose BOM held below 2026.11), actions; rebase-strategy auto
 settings.gradle.kts, build.gradle.kts, gradle.properties, gradlew, gradle/wrapper/   Gradle root
 core/Cargo.toml               crate moat_core (cdylib+lib), workspace incl. bindgen; release: opt-level "s" (smaller zipped than "z"), lto, strip
 core/bindgen/                 uniffi-bindgen binary (cargo run -p uniffi-bindgen)
@@ -79,6 +79,8 @@ MOAT_KEYSTORE=… MOAT_KEYSTORE_PASSWORD=… MOAT_KEY_ALIAS=… MOAT_KEY_PASSWOR
 `MOAT_VERSION` (versionName) and `MOAT_VERSION_CODE` are optional. No `MOAT_KEYSTORE` means unsigned release APKs.
 
 CI runs on every push and PR: Rust tests, Go vet, build-core.sh, debug APK + unit tests, debug APKs uploaded as artifacts.
+
+Dependabot PRs: once `build` passes, the `dependabot` job squash-merges the PR unless an update is breaking (semver major, or a minor bump of a 0.x version). Breaking ones get the `breaking` label and stay open. Conflicting PRs are skipped and Dependabot rebases them itself. A merge made with GITHUB_TOKEN doesn't trigger push runs, so the job starts CI on the default branch via `workflow_dispatch`, and that run publishes the dev release.
 
 Each push to the default branch also publishes a normal (not pre-release) GitHub release tagged `dev-<run>-<sha7>`, marked latest, with `moat-dev-<run>-<sha7>-<abi>.apk`. The tag matches versionName. Older `dev*` releases and tags get deleted. It's a full release with a fresh tag because Obtainium ignores pre-releases and only spots an update when the tag changes (the old rolling `dev` pre-release was invisible to it). APKs are signed release builds if `MOAT_KEYSTORE_B64` is set, otherwise debug builds with a new CI key per run, which can't update in place.
 
