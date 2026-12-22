@@ -1,0 +1,30 @@
+# Weekly update PRs, one grouped PR per ecosystem. CI builds and tests each one.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /core
+    schedule: { interval: weekly }
+    groups:
+      cargo: { patterns: ["*"] }
+
+  - package-ecosystem: gomod
+    directory: /tsshim
+    schedule: { interval: weekly }
+    groups:
+      go: { patterns: ["*"] }
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      gradle: { patterns: ["*"] }
+    ignore:
+      # 2026.11+ needs compileSdk 37.1, which isn't installed (see CLAUDE.md gotchas).
+      - dependency-name: androidx.compose:compose-bom
+        versions: [">= 2026.11.0"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }

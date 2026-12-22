@@ -22,6 +22,7 @@ docs.md                       user guide per screen, troubleshooting, known limi
 developer.md                  human contributor guide: setup, build, test, release
 build-core.sh                 Go shim + Rust core per ABI → app/src/main/jniLibs; Kotlin bindings → app/src/main/java/uniffi (both gitignored)
 .github/workflows/ci.yml      CI, see below
+.github/dependabot.yml        weekly grouped update PRs: cargo, gomod, gradle (Compose BOM held below 2026.11), actions
 settings.gradle.kts, build.gradle.kts, gradle.properties, gradlew, gradle/wrapper/   Gradle root
 core/Cargo.toml               crate moat_core (cdylib+lib), workspace incl. bindgen; release: opt-level "s" (smaller zipped than "z"), lto, strip
 core/bindgen/                 uniffi-bindgen binary (cargo run -p uniffi-bindgen)
@@ -81,7 +82,7 @@ CI runs on every push and PR: Rust tests, Go vet, build-core.sh, debug APK + uni
 
 Each push to the default branch also publishes a normal (not pre-release) GitHub release tagged `dev-<run>-<sha7>`, marked latest, with `moat-dev-<run>-<sha7>-<abi>.apk`. The tag matches versionName. Older `dev*` releases and tags get deleted. It's a full release with a fresh tag because Obtainium ignores pre-releases and only spots an update when the tag changes (the old rolling `dev` pre-release was invisible to it). APKs are signed release builds if `MOAT_KEYSTORE_B64` is set, otherwise debug builds with a new CI key per run, which can't update in place.
 
-A `vX.Y.Z` tag builds signed release APKs (secret `MOAT_KEYSTORE_B64` plus the three password/alias secrets; the run fails without them) and makes a release with `moat-X.Y.Z-{arm64-v8a,x86_64,universal}.apk`. Newer runs on the same ref cancel older ones.
+A `vX.Y.Z` tag builds signed release APKs (secret `MOAT_KEYSTORE_B64` plus the three password/alias secrets; the run fails without them) and makes a release with `moat-X.Y.Z-{arm64-v8a,x86_64,universal}.apk`. Newer runs on the same ref cancel older ones. The signing secrets are set (since 2026-12-22, alias `moat`, CN=Moat). The keystore lives outside the repo; losing it means users have to uninstall to update.
 
 Sizes (release, 2026-12-21): arm64 9.5 MB, x86_64 10.1 MB, universal 18.5 MB. libtsshim.so is most of it (~17.6 MB raw, ~6.2 MB zipped); libmoat_core.so is ~4.1 MB / 1.8 MB. Measure again after dependency or build tag changes.
 

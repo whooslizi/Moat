@@ -137,6 +137,8 @@ Locally, set `MOAT_KEYSTORE` (a path) and the other three variables, then run `.
 
 Keep the keystore out of the repo (`*.jks` is gitignored). Losing it means users must uninstall to update.
 
+Dependabot (`.github/dependabot.yml`) opens one grouped update PR per ecosystem each week: Rust crates, Go modules, Gradle and GitHub Actions. CI runs on each PR; merge it once CI passes. The Compose BOM is held below 2026.11 until compileSdk 37.1 is installed.
+
 ## Conventions
 
 - Conventional Commits (`feat:`, `fix:`, `docs:` and so on).
