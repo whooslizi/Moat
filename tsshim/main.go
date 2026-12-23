@@ -360,6 +360,7 @@ func pipePackets(dst, src net.Conn) {
 }
 
 // ts_dns sends one DNS message to Tailscale's resolver and writes the answer to out. Returns its length or -1.
+// It calls the DNS manager directly: a tsnet Dial to 100.100.100.100 skips netstack's quad-100 intercept and never gets an answer.
 //
 //export ts_dns
 func ts_dns(q *C.uint8_t, qlen C.int, out *C.uint8_t, outCap C.int) C.int {
@@ -367,21 +368,15 @@ func ts_dns(q *C.uint8_t, qlen C.int, out *C.uint8_t, outCap C.int) C.int {
 	if s == nil {
 		return -1
 	}
+	m, ok := s.Sys().DNSManager.GetOK()
+	if !ok {
+		return -1
+	}
 	cx, cancel := ctx(3 * time.Second)
 	defer cancel()
-	conn, err := s.Dial(cx, "udp", "100.100.100.100:53")
-	if err != nil {
+	a, err := m.Query(cx, C.GoBytes(unsafe.Pointer(q), qlen), "udp", netip.AddrPort{})
+	if err != nil || len(a) > int(outCap) {
 		return -1
 	}
-	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(3 * time.Second))
-	if _, err := conn.Write(C.GoBytes(unsafe.Pointer(q), qlen)); err != nil {
-		return -1
-	}
-	dst := unsafe.Slice((*byte)(unsafe.Pointer(out)), int(outCap))
-	n, err := conn.Read(dst)
-	if err != nil {
-		return -1
-	}
-	return C.int(n)
+	return C.int(copy(unsafe.Slice((*byte)(unsafe.Pointer(out)), int(outCap)), a))
 }

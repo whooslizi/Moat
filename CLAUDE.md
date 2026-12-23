@@ -135,6 +135,7 @@ Sizes (release, 2026-12-21): arm64 9.5 MB, x86_64 10.1 MB, universal 18.5 MB. li
 - rustls' `ring` provider is deprecated (no post-quantum KEX). We keep it because aws-lc-rs needs cmake in the NDK build.
 - Go's `syscall.SOCK_CLOEXEC` doesn't exist on darwin and breaks host `go vet`. tsshim calls `CloseOnExec` after `Socketpair` instead.
 - tsnet on Android: no `$HOME`/`$TMPDIR` (ts_start points both at the state dir). `net.Interfaces` is blocked, so Kotlin pushes `NetworkInterface` JSON through `ts_set_interfaces` and pushes again on link changes. Go has no resolv.conf, so keep the `androiddns` feature and never add `ts_omit_androiddns`.
+- tsnet's own `Dial` to 100.100.100.100 never gets an answer (its packets skip netstack's quad-100 intercept). `ts_dns` calls `Sys().DNSManager` `Query` directly instead.
 - Log upload: `ts_omit_logtail` compiles it out and `envknob.SetNoLogsNoSupport()` is set as well. Keep both.
 - Tun fd ownership: Kotlin calls `detachFd()`. Rust wraps it in `OwnedFd` first thing in `start` so error paths close it, and the runtime closes it on stop.
 - Android's private-DNS probe (UID 1051) tries DoT to 10.111.0.53:853 and gets blocked as a bypass. Harmless, it falls back to :53.
