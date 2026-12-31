@@ -18,6 +18,9 @@ To keep Moat on after a reboot, go to Android **Settings → Network & internet 
 - **Warnings:** errors from the last start, and a warning when Android's Private DNS is set to a hostname (see [Troubleshooting](#troubleshooting)).
 - **Summary:** your DNS provider and route, and counts of lookups and connections since Moat started, with how many were blocked.
 - **Activity** and **Route** open those pages.
+- **Backup:**
+  - **Save** writes every setting and the Tailscale sign-in to one file you pick.
+  - **Restore** puts it all back, including the Tailscale sign-in, so no browser login is needed. Restoring replaces everything on this device.
 
 ## DNS
 
@@ -169,4 +172,4 @@ Moat joins your tailnet as its own device named `moat-<phone model>`. It doesn't
 - Moat has no servers, accounts, analytics or crash reporting.
 - Your DNS provider sees your lookups. The block-list hosts see list downloads. Tailscale's control server sees your device if you use Tailscale.
 - The activity log never leaves memory.
-- Moat's data is excluded from Android backups, because it contains WireGuard private keys and Tailscale state.
+- Moat's data is excluded from Android backups, because it contains WireGuard private keys and Tailscale state. A backup file you save with **Backup** contains both too: keep it somewhere private, and delete it when you no longer need it.

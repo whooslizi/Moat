@@ -12,6 +12,7 @@ Status: all of the below builds. Tested on the emulator (API 37): DoH, bypass bl
 - Anti-censorship: ClientHello split inside the SNI, TLS record fragmentation at the same point, HTTP `Host:`→`hoSt:`, QUIC block (UDP 443 drop).
 - Upstream route: Direct, SOCKS5 / HTTP CONNECT (TCP only), userspace WireGuard (TCP+UDP) or Tailscale exit node, for all apps or selected ones. Several saved WG profiles, switchable live.
 - Tailscale via tsnet: browser sign-in, optional control URL and auth key, device list (tap a device for its details, tap a row to copy), exit node picker.
+- Backup (Home tab): one user-picked zip with every pref plus `filesDir/tailscale` (the tsnet state, i.e. the sign-in). Restore swaps both, so a restored device needs no fresh Tailscale login.
 - DNS mode: `moat` (answer :53, rules, encrypted upstream), `tailscale` (same, but Tailscale's resolver first for every name), `off` (tun uses the network's DNS servers, :53 forwarded like any flow and always direct, no DNS rules or bypass blocking).
 
 ## Layout
@@ -54,11 +55,13 @@ app/src/main/res/             ic_moat (one-colour mark: notification, tile), ic_
 app/src/main/java/app/moat/MoatVpnService.kt  tun builder, single-thread executor, Platform impl, notification Stop/Start, v6 detection, network callback
 app/src/main/java/app/moat/Prefs.kt           SharedPreferences "moat" → config JSON; DNS presets; tunKey(); every write reloads the VPN
 app/src/main/java/app/moat/Lists.kt           adlist downloads (own executor, one at a time, 50 MB cap), hourly check / daily refresh while on
+app/src/main/java/app/moat/Backup.kt         backup zip (prefs.json + tailscale state) over SAF; import logs tsnet out first, on Ts's executor
 app/src/main/java/app/moat/Routes.kt          Cidr (BigInteger) + recursive subtraction for skip-LAN routes
 app/src/main/java/app/moat/Ts.kt              tsnet start (interfaces, login, exit node), status/peers JSON; own executor
 app/src/main/java/app/moat/MoatTileService.kt QS tile
-app/src/main/java/app/moat/MainActivity.kt    tabs + sub-pages (plain state), VPN consent
+app/src/main/java/app/moat/MainActivity.kt    tabs + sub-pages (plain state), VPN consent, backup pickers (SAF CreateDocument/OpenDocument)
 app/src/main/java/app/moat/ui/Common.kt       pref readers, rows, fields, polled(), appName()
+app/src/main/java/app/moat/ui/Symbols.kt       drawn tab icons (house, globe, grid, shield, nodes), no icon library
 app/src/main/java/app/moat/ui/{Home,Dns,Apps,WireGuard,Tailscale}.kt     tabs
 app/src/main/java/app/moat/ui/{Activity,Rules,Adblock,Censorship,Route}.kt sub-pages
 app/src/test/java/app/moat/RoutesTest.kt      skip-LAN route math
@@ -107,7 +110,7 @@ Sizes (release, 2026-12-21): arm64 9.5 MB, x86_64 10.1 MB, universal 18.5 MB. li
 - Logging: `activity::record` is one atomic load when off. Flow tasks only work out the domain when it's on, and DNS only looks up the UID when it's on. Kotlin polls `events(after_seq)` every second. The seq is a process-global atomic and never resets.
 - Skip local network: Routes.kt subtracts LAN_V4/LAN_V6 from 0/0 and ::/0. The tun /24 and /64 are always routed, and the tailnet /48 is added back since it sits inside the excluded ULA fc00::/7.
 - Home shows a warning when `Settings.Global private_dns_mode == "hostname"`.
-- `allowBackup="false"` and dataExtractionRules exclude everything, since WG keys live in prefs and Tailscale state in filesDir/tailscale.
+- `allowBackup="false"` and dataExtractionRules exclude everything, since WG keys live in prefs and Tailscale state in filesDir/tailscale. The manual Backup (Home tab) writes both to a user-picked zip instead; restore logs tsnet out before swapping the state dir, then Ts.start brings it back with the saved login.
 
 ## On-device testing
 - Emulator AVD `Medium_Phone` (API 37.1, Play image, 16 KB pages): `emulator -avd Medium_Phone -no-window -no-audio -no-snapshot-save`.
@@ -147,4 +150,4 @@ Sizes (release, 2026-12-21): arm64 9.5 MB, x86_64 10.1 MB, universal 18.5 MB. li
 - Conventional Commits, no Co-Authored-By or "Generated with" lines. If a change makes these notes wrong, fix them in the same commit. Same for docs.md (user-visible changes), developer.md (build/test/release) and the README status line.
 - Smallest change that fully works. Mark known limits with `// shortcut: <limit>, <when to upgrade>`; `grep -rn "shortcut:" core/src app/src tsshim` lists them.
 - Byte-level protocol code (packet, desync, DNS framing, list parsing, proxy handshakes, netstack) and security logic (DNS order, flow rules, routing, fail-closed) need unit tests. Kotlin route math has JVM tests.
-- UI copy: Material You, terse, sentence case, no exclamation marks. Nav uses text initials instead of an icon library, to keep size down. The power button draws its box and ✓/✕ rather than using icon glyphs, and keeps a contentDescription for screen readers.
+- UI copy: Material You, terse, sentence case, no exclamation marks. Nav icons are drawn paths (ui/Symbols.kt) instead of an icon library, to keep size down. The power button draws its box and ✓/✕ rather than using icon glyphs, and keeps a contentDescription for screen readers.

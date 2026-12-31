@@ -27,6 +27,12 @@ import app.moat.PRESETS
 import app.moat.Prefs
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun HomeTab(powerOn: () -> Unit, open: (String) -> Unit) {
+fun HomeTab(powerOn: () -> Unit, open: (String) -> Unit, saveBackup: () -> Unit, restoreBackup: () -> Unit) {
     val ctx = LocalContext.current
     val on by MoatVpnService.running.collectAsState()
     val err by MoatVpnService.error.collectAsState()
@@ -78,6 +84,21 @@ fun HomeTab(powerOn: () -> Unit, open: (String) -> Unit) {
         }
         LinkRow("Activity", if (prefBool("log", false)) "Recording" else "Off") { open("Activity") }
         LinkRow("Route", route) { open("Route") }
+
+        Header("Backup")
+        Hint("Saves every setting and the Tailscale sign-in to one file. Restoring it signs back in without the browser.")
+        var confirmRestore by remember { mutableStateOf(false) }
+        if (confirmRestore) AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            title = { Text("Restore backup?") },
+            text = { Text("This replaces every setting and the Tailscale sign-in on this device.") },
+            confirmButton = { TextButton({ confirmRestore = false; restoreBackup() }) { Text("Restore") } },
+            dismissButton = { TextButton({ confirmRestore = false }) { Text("Cancel") } },
+        )
+        ButtonRow {
+            Button(saveBackup) { Text("Save") }
+            OutlinedButton({ confirmRestore = true }) { Text("Restore") }
+        }
     }
 }
 

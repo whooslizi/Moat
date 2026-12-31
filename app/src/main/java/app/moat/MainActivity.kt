@@ -3,6 +3,7 @@ package app.moat
 import android.Manifest
 import android.net.VpnService
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -34,13 +35,33 @@ import app.moat.ui.HomeTab
 import app.moat.ui.RoutePage
 import app.moat.ui.RulesPage
 import app.moat.ui.TailscaleTab
+import app.moat.ui.TabIcon
 import app.moat.ui.WireGuardTab
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (VpnService.prepare(this) == null) MoatVpnService.start(this)
     }
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) runBackup("Backup saved") { Backup.export(this, uri) }
+    }
+    private val restoreBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runBackup("Backup restored") { Backup.import(this, uri) }
+    }
+    private val backupScope = CoroutineScope(Dispatchers.Main.immediate)
+
+    /** Run [work] off the main thread, then toast its outcome ([ok] when it returns null). */
+    private fun runBackup(ok: String, work: () -> String?) {
+        backupScope.launch {
+            val err = withContext(Dispatchers.IO) { work() }
+            Toast.makeText(this@MainActivity, err ?: ok, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     /** Start the VPN, asking for consent first if needed. */
     fun powerOn() {
@@ -70,7 +91,7 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         if (sub == null) NavigationBar {
                             tabs.forEachIndexed { i, t ->
-                                NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(t.take(1)) }, label = { Text(t) })
+                                NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { TabIcon(t) }, label = { Text(t) })
                             }
                         }
                     },
@@ -85,7 +106,9 @@ class MainActivity : ComponentActivity() {
                             "Anti-censorship" -> CensorshipPage()
                             "Route" -> RoutePage()
                             else -> when (tab) {
-                                0 -> HomeTab(::powerOn, open)
+                                0 -> HomeTab(::powerOn, open,
+                                    { saveBackup.launch("moat-backup.zip") },
+                                    { restoreBackup.launch(arrayOf("application/zip", "application/octet-stream")) })
                                 1 -> DnsTab(open)
                                 2 -> AppsTab()
                                 3 -> WireGuardTab(open)
